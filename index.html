@@ -1782,11 +1782,11 @@
         }
 
         .earnings-hero {
-            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-mid) 65%, var(--primary-light) 100%);
+            background: linear-gradient(135deg, #0b291a 0%, #13472c 62%, #084723 100%);
             color: #ffffff;
             border-radius: 14px;
             padding: 16px;
-            border: 1.5px solid var(--accent);
+            border: 1.5px solid rgba(212, 169, 72, 0.58);
             box-shadow: 0 6px 18px rgba(11, 41, 26, 0.16);
             display: flex;
             align-items: center;
@@ -2646,15 +2646,9 @@
                 <!-- Edit Profile Card -->
                 <div class="card">
                     <h3 style="margin-top: 0;"><span>Edit Profile</span></h3>
-                    <div class="input-row">
-                        <div class="input-group">
-                            <label for="profName">Display Name *</label>
-                            <input type="text" id="profName" placeholder="Your name">
-                        </div>
-                        <div class="input-group">
-                            <label for="profHandle">Username Handle *</label>
-                            <input type="text" id="profHandle" placeholder="@your_handle">
-                        </div>
+                    <div class="input-group">
+                        <label for="profName">Display Name *</label>
+                        <input type="text" id="profName" placeholder="Your name">
                     </div>
                     <div class="input-row">
                         <div class="input-group">
@@ -2874,18 +2868,10 @@
                     <label for="ttCourseInput">Golf Course *</label>
                     <input type="text" id="ttCourseInput" placeholder="e.g., Florence Country Club">
                 </div>
-                <div class="input-row">
-                    <div class="input-group">
-                        <label for="ttDatePicker">Tee Time Date *</label>
-                        <input type="date" id="ttDatePicker" onchange="syncTeeTimeDatePreview()">
-                    </div>
-                    <div class="input-group">
-                        <label for="ttTimePicker">Tee Time *</label>
-                        <input type="time" id="ttTimePicker" value="08:20" onchange="syncTeeTimeDatePreview()">
-                    </div>
+                <div class="input-group">
+                    <label for="ttDateTimeInput">Date &amp; Tee Time *</label>
+                    <input type="text" id="ttDateTimeInput" placeholder="e.g., Sat, Jan 2 • 8:20 AM">
                 </div>
-                <input type="hidden" id="ttDateTimeInput">
-                <div id="ttDatePreview" style="font-size: 12px; color: var(--primary-mid); font-weight: 700; margin: -6px 0 10px;"></div>
                 <div class="input-group">
                     <label for="ttLocationInput">Course City / Area</label>
                     <div class="input-inline-btn">
@@ -2987,10 +2973,6 @@
                     <label for="invNoteInput">Details / Note</label>
                     <textarea id="invNoteInput" placeholder="Friendly pace, walking or riding welcome..."></textarea>
                 </div>
-                <label class="checkbox-line">
-                    <input type="checkbox" id="invPrivateCheck">
-                    <span><b>Private Friends-Only Lobby</b> (only visible to you and golfers on your Friends list)</span>
-                </label>
             </div>
             <div class="modal-foot">
                 <button type="button" class="btn btn-outline" onclick="closeModal('createInviteModal')">Cancel</button>
@@ -3660,8 +3642,6 @@
                 authorHandle: String(row.author_handle || ''),
                 hostLocation: String(row.host_location || ''),
                 requesters: Array.isArray(row.requesters) ? row.requesters : [],
-                accepted: Array.isArray(row.accepted) ? row.accepted : [],
-                isPrivate: Boolean(row.is_private),
                 createdAt: row.created_at || new Date().toISOString()
             };
         }
@@ -4708,25 +4688,6 @@
             }).join('');
         }
 
-        function formatPickerDateTime(dateVal, timeVal) {
-            if (!dateVal) return '';
-            const d = new Date(`${dateVal}T${timeVal || '08:00'}:00`);
-            if (isNaN(d.getTime())) return `${dateVal} ${timeVal || ''}`.trim();
-            const dayPart = d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-            const timePart = d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-            return `${dayPart} • ${timePart}`;
-        }
-
-        function syncTeeTimeDatePreview() {
-            const d = document.getElementById('ttDatePicker')?.value || '';
-            const t = document.getElementById('ttTimePicker')?.value || '08:20';
-            const formatted = formatPickerDateTime(d, t);
-            const hidden = document.getElementById('ttDateTimeInput');
-            const prev = document.getElementById('ttDatePreview');
-            if (hidden) hidden.value = formatted;
-            if (prev) prev.textContent = formatted ? `Selected: ${formatted}` : '';
-        }
-
         function openCreateTeeTimeModal() {
             if (!hasProAccess() && getHostedRoundsThisMonth(currentUser) >= FREE_HOSTED_ROUNDS_PER_MONTH) {
                 openMembershipModal();
@@ -4734,15 +4695,7 @@
                 return;
             }
             document.getElementById('ttCourseInput').value = '';
-            const today = new Date();
-            const yyyy = today.getFullYear();
-            const mm = String(today.getMonth() + 1).padStart(2, '0');
-            const dd = String(today.getDate()).padStart(2, '0');
-            const dateEl = document.getElementById('ttDatePicker');
-            const timeEl = document.getElementById('ttTimePicker');
-            if (dateEl) dateEl.value = `${yyyy}-${mm}-${dd}`;
-            if (timeEl) timeEl.value = '08:20';
-            syncTeeTimeDatePreview();
+            document.getElementById('ttDateTimeInput').value = '';
             const locEl = document.getElementById('ttLocationInput');
             if (locEl) locEl.value = currentUser?.location || '';
             document.getElementById('ttNoteInput').value = '';
@@ -5046,17 +4999,12 @@
                 });
             });
 
-            const myFriendsSet = new Set((currentUser.friends || []).map(normalizeHandle));
             invites.forEach(inv => {
                 if (isBlockedByMe(inv.authorHandle)) return;
                 const isAuthor = inv.authorId === currentUser.id;
-                const isFriendOfHost = myFriendsSet.has(normalizeHandle(inv.authorHandle));
-                if (inv.isPrivate && !isAuthor && !isFriendOfHost) return;
                 if (inv.spotsOpen <= 0 && !isAuthor) return;
                 const reqs = inv.requesters || [];
-                const accs = inv.accepted || [];
                 const amReq = reqs.some(r => normalizeHandle(r.handle) === myHandle);
-                const amAcc = accs.some(a => normalizeHandle(a.handle) === myHandle);
                 const area = evaluateRoundArea(inv.hostLocation, inv.course, viewerArea, radiusMiles);
                 combined.push({
                     kind: 'invite',
@@ -5070,11 +5018,8 @@
                     location: inv.hostLocation || '',
                     spotsOpen: inv.spotsOpen,
                     requesters: reqs,
-                    accepted: accs,
-                    isPrivate: Boolean(inv.isPrivate),
                     isOwner: isAuthor,
                     amReq,
-                    amAcc,
                     area,
                     createdAt: inv.createdAt
                 });
@@ -5169,23 +5114,8 @@
 
                 const reqsHtml = item.isOwner && item.requesters.length > 0
                     ? `<div style="margin-top:8px; padding:8px; background:var(--surface-soft); border-radius:8px;">
-                        <div style="font-size:11px; font-weight:700; color:var(--primary); margin-bottom:6px;">PENDING REQUESTS (${item.requesters.length}):</div>
-                        ${item.requesters.map(r => `
-                            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; border-top:1px solid var(--border-light);">
-                                <span class="player-chip" onclick="openGolferProfile('${escHtml(r.handle)}')">${escHtml(r.name)} (${escHtml(r.handle)})</span>
-                                <div style="display:flex; gap:6px;">
-                                    <button type="button" class="btn btn-accent btn-compact" onclick="respondInviteRequest('${escHtml(item.id)}', '${escHtml(r.handle)}', true)">Accept</button>
-                                    <button type="button" class="btn btn-outline btn-compact" onclick="respondInviteRequest('${escHtml(item.id)}', '${escHtml(r.handle)}', false)">Decline</button>
-                                </div>
-                            </div>
-                        `).join('')}
-                      </div>`
-                    : '';
-
-                const accHtml = item.accepted && item.accepted.length > 0
-                    ? `<div style="margin-top:6px;">
-                        <div style="font-size:11px; font-weight:700; color:var(--success); margin-bottom:4px;">ACCEPTED (${item.accepted.length}):</div>
-                        <div class="pill-list" style="margin:0;">${item.accepted.map(a => `<span class="player-chip" onclick="openGolferProfile('${escHtml(a.handle)}')">✓ ${escHtml(a.name)}</span>`).join('')}</div>
+                        <div style="font-size:11px; font-weight:700; color:var(--primary); margin-bottom:4px;">SPOT REQUESTS (${item.requesters.length}):</div>
+                        <div class="pill-list" style="margin:0;">${item.requesters.map(r => `<span class="player-chip" onclick="openGolferProfile('${escHtml(r.handle)}')">${escHtml(r.name)} (${escHtml(r.handle)})</span>`).join('')}</div>
                       </div>`
                     : '';
 
@@ -5193,7 +5123,6 @@
                     <div class="round-card invite-card">
                         <div class="round-badge-row">
                             <span class="badge badge-gold">Spot Invite</span>
-                            ${item.isPrivate ? `<span class="badge badge-green">Friends Only</span>` : ''}
                             ${item.isOwner ? `<span class="badge">Your Post</span>` : ''}
                             ${areaPill}
                         </div>
@@ -5206,14 +5135,11 @@
                             <span class="badge badge-gold">${item.spotsOpen} Spot${item.spotsOpen === 1 ? '' : 's'}</span>
                         </div>
                         ${item.note ? `<p style="font-size:13px; color:var(--text-main); margin:6px 0;">${escHtml(item.note)}</p>` : ''}
-                        ${accHtml}
                         ${reqsHtml}
                         <div style="display:flex; gap:8px; margin-top:8px; flex-wrap:wrap;">
                             ${item.isOwner
                                 ? `<button type="button" class="btn btn-danger-outline btn-compact" onclick="deleteInvite('${escHtml(item.id)}')">Delete Post</button>`
-                                : (item.amAcc
-                                    ? `<span class="badge badge-green">✓ Spot Accepted</span>`
-                                    : `<button type="button" class="btn ${item.amReq ? 'btn-outline' : 'btn-accent'} btn-compact" onclick="toggleInviteRequest('${escHtml(item.id)}')">${item.amReq ? 'Cancel Request' : 'Request Spot'}</button>`)
+                                : `<button type="button" class="btn ${item.amReq ? 'btn-outline' : 'btn-accent'} btn-compact" onclick="toggleInviteRequest('${escHtml(item.id)}')">${item.amReq ? 'Cancel Request' : 'Request Spot'}</button>`
                             }
                         </div>
                     </div>
@@ -5227,8 +5153,6 @@
             const locEl = document.getElementById('invLocationInput');
             if (locEl) locEl.value = (invAreaTouched && invAreaOverride) ? invAreaOverride : (currentUser?.location || '');
             document.getElementById('invNoteInput').value = '';
-            const privEl = document.getElementById('invPrivateCheck');
-            if (privEl) privEl.checked = false;
             openModal('createInviteModal');
         }
 
@@ -5239,7 +5163,6 @@
             const spotsOpen = Math.min(3, Math.max(1, parseInt(document.getElementById('invSpotsInput').value, 10) || 2));
             const vibe = document.getElementById('invVibeInput').value;
             const note = (document.getElementById('invNoteInput').value || '').trim();
-            const isPrivate = Boolean(document.getElementById('invPrivateCheck')?.checked);
 
             if (!course || !dateTime) {
                 showAppInfo('Missing Details', 'Enter both the golf course name and date/time.');
@@ -5252,7 +5175,7 @@
                 const { error } = await sb.from('invites').insert({
                     id: newId, course, date_time: dateTime, spots_open: spotsOpen, vibe, note,
                     author_id: currentUser.id, author_name: currentUser.name, author_handle: currentUser.handle,
-                    host_location: hostLocation, requesters: [], accepted: [], is_private: isPrivate
+                    host_location: hostLocation, requesters: []
                 });
                 if (error) { showAppInfo('Publish Failed', error.message); return; }
                 await refreshDataFromSupabase();
@@ -5260,7 +5183,7 @@
                 invites.unshift({
                     id: newId, course, dateTime, spotsOpen, vibe, note,
                     authorId: currentUser.id, authorName: currentUser.name, authorHandle: currentUser.handle,
-                    hostLocation, requesters: [], accepted: [], isPrivate, createdAt: new Date().toISOString()
+                    hostLocation, requesters: [], createdAt: new Date().toISOString()
                 });
                 saveLocalAll();
             }
@@ -5294,61 +5217,6 @@
             }
             saveLocalAll();
             renderInvites();
-        }
-
-        async function respondInviteRequest(invId, targetHandle, accept) {
-            const inv = invites.find(x => x.id === invId);
-            if (!inv) return;
-            const norm = normalizeHandle(targetHandle);
-            const reqObj = (inv.requesters || []).find(r => normalizeHandle(r.handle) === norm);
-            if (!reqObj) return;
-
-            const nextReqs = (inv.requesters || []).filter(r => normalizeHandle(r.handle) !== norm);
-            const nextAcc = Array.isArray(inv.accepted) ? inv.accepted.slice() : [];
-            let nextSpots = inv.spotsOpen;
-
-            if (accept) {
-                if (nextSpots <= 0) {
-                    showAppInfo('Lobby Full', 'No open spots remain in this lobby.');
-                    return;
-                }
-                if (!nextAcc.some(a => normalizeHandle(a.handle) === norm)) {
-                    nextAcc.push({ name: reqObj.name, handle: reqObj.handle, acceptedAt: new Date().toISOString() });
-                }
-                nextSpots = Math.max(0, nextSpots - 1);
-            }
-
-            if (isSupabaseEnabled()) {
-                const sb = initSupabaseClient();
-                const { error } = await sb.from('invites').update({
-                    requesters: nextReqs,
-                    accepted: nextAcc,
-                    spots_open: nextSpots
-                }).eq('id', invId);
-                if (error) { showAppInfo('Update Failed', error.message || 'Could not update request.'); return; }
-                await refreshDataFromSupabase();
-            } else {
-                inv.requesters = nextReqs;
-                inv.accepted = nextAcc;
-                inv.spotsOpen = nextSpots;
-                notifications.unshift({
-                    id: 'n_' + Date.now(),
-                    type: 'invite_response',
-                    toHandle: reqObj.handle,
-                    fromId: currentUser.id,
-                    fromHandle: currentUser.handle,
-                    fromName: currentUser.name,
-                    message: accept
-                        ? `${currentUser.name} accepted your request for ${inv.course}!`
-                        : `${currentUser.name} declined your request for ${inv.course}.`,
-                    isRead: false,
-                    createdAt: new Date().toISOString()
-                });
-                saveLocalAll();
-            }
-
-            renderInvites();
-            showToast(accept ? `Accepted ${reqObj.name}!` : `Declined ${reqObj.name}`);
         }
 
         function deleteInvite(invId) {
@@ -6927,8 +6795,6 @@
             renderEarningsAndTop10();
 
             document.getElementById('profName').value = currentUser.name || '';
-            const profHandleEl = document.getElementById('profHandle');
-            if (profHandleEl) profHandleEl.value = currentUser.handle || '';
             document.getElementById('profHandicap').value = currentUser.handicap ?? 12.0;
             document.getElementById('profLowestRound').value = currentUser.lowestRound ?? 80;
             document.getElementById('profVibe').value = currentUser.vibe || 'Casual / Weekend';
@@ -7031,10 +6897,6 @@
         async function saveProfileChanges() {
             if (!currentUser) return;
             const name = (document.getElementById('profName').value || '').trim();
-            const rawHandle = (document.getElementById('profHandle')?.value || '').trim();
-            const nextHandle = normalizeHandle(rawHandle || currentUser.handle);
-            const oldHandle = currentUser.handle;
-            const handleChanged = normalizeHandle(nextHandle) !== normalizeHandle(oldHandle);
             const rawHdcp = parseFloat(document.getElementById('profHandicap').value);
             const handicap = Number.isFinite(rawHdcp) ? Math.max(-10, Math.min(54, Math.round(rawHdcp * 10) / 10)) : currentUser.handicap;
             const lowestRound = Math.max(54, Math.min(160, parseInt(document.getElementById('profLowestRound').value, 10) || currentUser.lowestRound));
@@ -7047,17 +6909,6 @@
             if (!name) {
                 showAppInfo('Name Required', 'Display name cannot be empty.');
                 return;
-            }
-            if (!nextHandle || nextHandle.length < 3) {
-                showAppInfo('Invalid Handle', 'Handle must be at least 2 characters (e.g., @alex_golf).');
-                return;
-            }
-            if (handleChanged) {
-                const taken = allUsers.some(u => u.id !== currentUser.id && normalizeHandle(u.handle) === normalizeHandle(nextHandle));
-                if (taken) {
-                    showAppInfo('Handle Taken', `${nextHandle} is already in use by another golfer.`);
-                    return;
-                }
             }
             if (age < 18) {
                 showAppInfo('18+ Only', 'Age must be 18 or older.');
@@ -7072,7 +6923,6 @@
                     const sb = initSupabaseClient();
                     const { error } = await sb.from('profiles').update({
                         display_name: name,
-                        handle: nextHandle,
                         handicap,
                         lowest_round: lowestRound,
                         vibe,
@@ -7088,22 +6938,7 @@
                     }
                     await refreshDataFromSupabase();
                 } else {
-                    Object.assign(currentUser, { handle: nextHandle, name, handicap, lowestRound, vibe, age, gender, location, bio });
-                    if (handleChanged) {
-                        const oldNorm = normalizeHandle(oldHandle);
-                        allUsers.forEach(u => {
-                            if (Array.isArray(u.friends)) u.friends = u.friends.map(h => normalizeHandle(h) === oldNorm ? nextHandle : h);
-                            if (Array.isArray(u.friendRequests)) u.friendRequests.forEach(r => { if (normalizeHandle(r.fromHandle) === oldNorm) r.fromHandle = nextHandle; });
-                        });
-                        teeTimes.forEach(t => {
-                            if (normalizeHandle(t.hostHandle) === oldNorm) t.hostHandle = nextHandle;
-                            (t.players || []).forEach(p => { if (normalizeHandle(p.handle) === oldNorm) p.handle = nextHandle; });
-                        });
-                        invites.forEach(i => {
-                            if (normalizeHandle(i.authorHandle) === oldNorm) i.authorHandle = nextHandle;
-                            (i.requesters || []).forEach(r => { if (normalizeHandle(r.handle) === oldNorm) r.handle = nextHandle; });
-                        });
-                    }
+                    Object.assign(currentUser, { name, handicap, lowestRound, vibe, age, gender, location, bio });
                     saveLocalAll();
                 }
                 renderAllTabs();
